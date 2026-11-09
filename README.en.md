@@ -1,13 +1,18 @@
 # WorkBuddy — Context Window & Reasoning Effort, Maxed Out
 
-> Push the **context window** and **reasoning effort** defaults to their maximum, for every model in WorkBuddy — in one run.
+> WorkBuddy keeps defaulting every new conversation to the lowest reasoning tier and a 300K context window. This tool makes **max the persistent default**: every model, conversation and scheduled task starts at the highest tier it supports.
 
-A recent WorkBuddy release lowered the default context window from 1M to 300K tokens, and left the default
-reasoning effort at the lowest tier. Fixing it by hand means opening the model picker and changing every model
-one by one, then doing the same for every scheduled task.
+WorkBuddy ships server-side defaults — reasoning effort at the lowest tier, context window at 300K.
+Raising them by hand means opening the model picker once per model, then repeating it for every scheduled
+task. And when the server pushes a fresh config, those manual choices are overwritten back to the lowest tier.
 
-This tool automates that: one run maxes out every model, every conversation and every automation to whatever
-each one actually supports.
+This tool writes "max" into your own local defaults across three layers: model defaults and per-model
+preferences, conversations and automations in the database, and the "last selected tier" in local storage.
+After one run, new conversations and new tasks start at maximum with no clicking. The settings live in local
+files and survive restarts, shutdowns and offline use.
+
+> The only thing that can reset them is a fresh server-side config push (major update, cache clear).
+> One more click on **Maximize** restores everything. The GUI's "persistence" panel spells out both cases.
 
 **Tested on Windows** (5 accounts / 186 conversations verified). macOS and Linux are untested.
 
