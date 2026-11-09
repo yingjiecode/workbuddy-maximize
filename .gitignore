@@ -1,0 +1,33 @@
+# 运行产物：每次执行都会写入配置备份，不要提交
+backup/
+运行日志.txt
+运行日志.old.txt
+
+# 界面主题等本地设置（每个人自己保存的偏好）
+settings.json
+preview*.png
+
+# 打包产物（exe 走 Releases 发布，不进仓库）
+dist/
+dist_*/
+build/
+build_*/
+release/
+*.spec
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 打包配置要进仓库，别人 clone 下来才能自己构建
+!WorkBuddy-思考强度拉满-上下文拉满.spec

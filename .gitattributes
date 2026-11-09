@@ -1,0 +1,27 @@
+# 换行符统一，避免「从 GitHub 下载 zip 后 .bat 打不开」
+#
+# cmd.exe 解析批处理时，纯 LF 换行会让 goto :标签 失效，表现为
+# 「找不到批处理标签」或双击一闪而过。之前 深度修复.bat 就是 LF 的。
+# 这里强制 .bat 在仓库里也存成 CRLF，谁下载都对。
+
+* text=auto
+
+# 这个文件自己用 LF，免得 git 反复提示「LF 会被换成 CRLF」
+.gitattributes text eol=lf
+
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.txt text eol=crlf
+*.ps1 text eol=crlf
+
+*.py text eol=lf
+*.md text eol=lf
+*.spec text eol=lf
+*.json text eol=lf
+
+*.png binary
+*.ico binary
+*.zip binary
+*.exe binary
+*.dll binary
+*.pyd binary
