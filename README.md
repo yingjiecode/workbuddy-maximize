@@ -25,7 +25,7 @@
 
 ## 下载即用（推荐，不用装 Python）
 
-到 [Releases](../../releases) 页面下载 `WorkBuddy-思考强度拉满-上下文拉满-v4.5.9-win64.zip`，解压后双击 **`WorkBuddy-思考强度拉满-上下文拉满.exe`** —— 直接打开图形界面，不需要命令行。
+到 [Releases](../../releases) 页面下载 `workbuddy-maximize-v4.5.9-win64.zip`，解压后双击 **`WorkBuddy-思考强度拉满-上下文拉满.exe`** —— 直接打开图形界面，不需要命令行。
 
 > **关于杀毒软件提示**：Python 打包的 exe 常被误报为未知程序，这是普遍现象。
 > 遇到时点「更多信息 → 仍要运行」。工具不联网、不改程序文件，

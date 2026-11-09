@@ -17,7 +17,7 @@ Light theme is the default; the `☾ 夜间` button in the top-right switches to
 
 ## Quick start
 
-Grab `WorkBuddy-思考强度拉满-上下文拉满-v4.5.9-win64.zip` from [Releases](../../releases), unzip, and double-click
+Grab `workbuddy-maximize-v4.5.9-win64.zip` from [Releases](../../releases), unzip, and double-click
 **`WorkBuddy-思考强度拉满-上下文拉满.exe`** — a native Qt window opens, no command line needed.
 Quit WorkBuddy completely first, then hit the blue **Maximize** button.
 
