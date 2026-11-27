@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 WorkBuddy 参数拉满工具 · 图形界面版
-作者：魏丽丝
+作者：英介
 
 Windows 原生窗口（Qt），不依赖浏览器。功能：
   · 一键拉满 —— 把所有模型的上下文窗口 / 思考强度默认值抬到各自最高档，
@@ -58,15 +58,17 @@ from PySide6.QtWidgets import (  # noqa: E402
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
+    QTabWidget,
     QTextEdit,
     QVBoxLayout,
     QWidget,
 )
 
 import ui_theme as ui  # noqa: E402
+from trae_cn_page import TraePage  # noqa: E402
 
 VERSION = core.VERSION  # 版本号只有 workbuddy_maximize.py 里那一个来源
-TITLE = "WorkBuddy 思考强度拉满 · 上下文拉满"
+TITLE = "思考强度拉满 · 上下文拉满"
 
 SETTINGS_FILE = core.APP_DIR / "settings.json"
 
@@ -781,12 +783,16 @@ class MainWindow(QMainWindow):
         self._running = False
         self._force_close = False
 
-        root = QWidget()
-        root.setObjectName("Root")
-        self.setCentralWidget(root)
+        wb_page = QWidget()
+        wb_page.setObjectName("Root")
 
-        outer = QVBoxLayout(root)
-        outer.setContentsMargins(22, 18, 22, 18)
+        self.tabs = QTabWidget()
+        self.tabs.setObjectName("MainTabs")
+        self.tabs.setDocumentMode(True)
+        self.setCentralWidget(self.tabs)
+
+        outer = QVBoxLayout(wb_page)
+        outer.setContentsMargins(22, 16, 22, 18)
         outer.setSpacing(14)
 
         outer.addLayout(self._build_header())
@@ -807,9 +813,19 @@ class MainWindow(QMainWindow):
         outer.addLayout(self._build_body(), 1)
         outer.addLayout(self._build_footer())
 
+        self.tabs.addTab(wb_page, "WorkBuddy")
+        self.trae_page = TraePage(self)
+        self.tabs.addTab(self.trae_page, "TRAE CN")
+        self.tabs.currentChanged.connect(self.on_tab_changed)
+
         self.append_log("info", f"工具已启动 · v{VERSION}")
         self.refresh_accounts()
         self.start_poller()
+
+    def on_tab_changed(self, index):
+        if index == 1 and hasattr(self, "trae_page"):
+            self.trae_page.refresh_theme()
+            self.trae_page.ensure_scanned()
 
     # ---------------- 头部
     def _build_header(self):
@@ -821,7 +837,7 @@ class MainWindow(QMainWindow):
         text.setSpacing(2)
         t = QLabel(TITLE)
         t.setObjectName("H1")
-        s = QLabel("把所有模型的上下文窗口与思考强度默认值拉到各自最高档")
+        s = QLabel("WorkBuddy · 把所有模型的上下文窗口与思考强度默认值拉到各自最高档")
         s.setObjectName("Sub")
         text.addWidget(t)
         text.addWidget(s)
@@ -886,6 +902,8 @@ class MainWindow(QMainWindow):
         # 内联颜色（表格 / 统计卡 / 状态点）重新按新主题渲染一遍
         self.refresh_accounts()
         self.update_status()
+        if hasattr(self, "trae_page"):
+            self.trae_page.refresh_theme()
         self.append_log("info", f"已切换到{'夜间' if ui.is_dark() else '白天'}模式")
 
     # ---------------- 统计卡
@@ -1730,6 +1748,27 @@ class MainWindow(QMainWindow):
             except Exception:
                 pass
 
+        # TRAE 页签里的后台线程同样不能带着跑就销毁
+        try:
+            trae = getattr(self, "trae_page", None)
+            if trae is not None:
+                trae._timer.stop()
+                workers = [getattr(trae, attr, None) for attr in ("_scanner", "_apply_worker", "_kill_worker")]
+                running = [t for t in workers if t is not None and t.isRunning()]
+                if running:
+                    for t in running:
+                        t.wait(8000)
+                    if any(t.isRunning() for t in running):
+                        if getattr(self, "_force_close", False):
+                            # 第二次点叉：直接结束进程，避免 QThread 被销毁时崩溃
+                            os._exit(0)
+                        self._force_close = True
+                        self.append_log("warn", "TRAE 页签还有后台任务在收尾，等它完成再关；急的话再点一次右上角的叉")
+                        event.ignore()
+                        return
+        except Exception:
+            pass
+
         super().closeEvent(event)
 
 
@@ -1804,7 +1843,7 @@ def activate_existing() -> bool:
             if n:
                 buf = ctypes.create_unicode_buffer(n + 1)
                 u.GetWindowTextW(h, buf, n + 1)
-                if buf.value.startswith(TITLE):
+                if buf.value.startswith(TITLE) or buf.value.startswith("WorkBuddy 思考强度拉满") or buf.value.startswith("思考强度拉满"):
                     hits.append(h)
             return True
 

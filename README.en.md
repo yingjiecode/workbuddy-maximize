@@ -1,4 +1,4 @@
-# WorkBuddy — Context Window & Reasoning Effort, Maxed Out
+# Reasoning Effort & Context Window, Maxed Out (WorkBuddy + TRAE CN)
 
 > WorkBuddy keeps defaulting every new conversation to the lowest reasoning tier and a 300K context window. This tool makes **max the persistent default**: every model, conversation and scheduled task starts at the highest tier it supports.
 
@@ -14,6 +14,11 @@ files and survive restarts, shutdowns and offline use.
 > The only thing that can reset them is a fresh server-side config push (major update, cache clear).
 > One more click on **Maximize** restores everything. The GUI's "persistence" panel spells out both cases.
 
+> **One app, two tabs**: switch between **WorkBuddy** and **TRAE CN** at the top.
+> The TRAE tab reads `%APPDATA%\Trae CN\User\globalStorage\state.vscdb` and writes each
+> built-in model's reasoning effort and Max (1M context) switch to its highest tier.
+> Quit TRAE before applying; the app can force-quit it for you after confirmation.
+
 **Tested on Windows** (5 accounts / 186 conversations verified). macOS and Linux are untested.
 
 ![GUI (light)](docs/screenshot.png)
@@ -22,8 +27,8 @@ Light theme is the default; the `☾ 夜间` button in the top-right switches to
 
 ## Quick start
 
-Grab `workbuddy-maximize-v4.5.9-win64.zip` from [Releases](../../releases), unzip, and double-click
-**`WorkBuddy-思考强度拉满-上下文拉满.exe`** — a native Qt window opens, no command line needed.
+Grab the latest `思考强度拉满-上下文拉满.zip` from [Releases](../../releases), unzip, and double-click
+**`思考强度拉满-上下文拉满.exe`** — a native Qt window opens, no command line needed.
 Quit WorkBuddy completely first, then hit the blue **Maximize** button.
 
 > The exe is unsigned (PyInstaller), so SmartScreen may warn about an unknown publisher.
@@ -100,7 +105,7 @@ WorkBuddy must have been logged in at least once on this machine.
 **Downloaded the zip?** No Python needed:
 
 1. Fully quit WorkBuddy (tray icon → Quit; confirm no process left in Task Manager)
-2. Double-click `WorkBuddy-思考强度拉满-上下文拉满.exe`, then click **一键拉满** (Maximize)
+2. Double-click `思考强度拉满-上下文拉满.exe`, then click **一键拉满** (Maximize)
 3. Start WorkBuddy again
 
 **Running from source?** Python 3.10+ (check "Add to PATH" during install), then double-click

@@ -21,7 +21,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name='WorkBuddy-思考强度拉满-上下文拉满',
+    name='思考强度拉满-上下文拉满',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -42,5 +42,5 @@ coll = COLLECT(
     strip=False,
     upx=True,
     upx_exclude=[],
-    name='WorkBuddy-思考强度拉满-上下文拉满',
+    name='思考强度拉满-上下文拉满',
 )

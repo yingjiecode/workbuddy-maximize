@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 WorkBuddy 思考强度/上下文 深度修复  v3
-作者：魏丽丝
+作者：英介
 
 为什么需要它：
   WorkBuddy 的“每个模型当前档位”有三份数据：
@@ -438,7 +438,7 @@ def build_js(efforts: dict, contexts: dict, think: dict | None = None,
 
 def main() -> int:
     print("=" * 60)
-    print(f"  WorkBuddy 思考强度深度修复 v{APP_VERSION}   by 魏丽丝")
+    print(f"  WorkBuddy 思考强度深度修复 v{APP_VERSION}   by 英介")
     print("=" * 60)
 
     models, src = find_model_list()
