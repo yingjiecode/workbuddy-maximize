@@ -266,7 +266,7 @@ class Job(QThread):
         running = core.check_workbuddy_running()
         total = 4 if running else 5
 
-        self.log(f"读取模型清单：{len(models)} 个模型（{Path(src).name}）")
+        self.log(f"读取模型清单：{len(models)} 个模型（{src}）")
         self.log(f"可调上下文 {ctx_n} 个 · 可调思考强度 {eff_n} 个 · 本机账号目录 {len(dirs)} 个")
         think = core.thinking_targets(models)
         if think:

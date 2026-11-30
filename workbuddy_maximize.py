@@ -1084,7 +1084,18 @@ def target_effort(reasoning) -> str | None:
 
 # ---------------------------------------------------------------- 模型清单
 def find_model_list():
-    """从最新的产品配置缓存里取模型清单。返回 (models, 来源文件)。"""
+    """汇总所有产品配置来源的模型清单。返回 (models, 来源说明)。
+
+    不再「选一份最全的」：WorkBuddy 对 hy4 系列是渐进灰度下发模型 ID
+    （hy4flash-exp1~4 → hy4flash-free → hy4flash），旧缓存里被灰度替掉的
+    旧 ID 不删，模型条目总数反而比新缓存多 —— 按「条目最多」选表会选中
+    陈旧清单，新 ID 从此在全局兜底里永远缺席。2026-11-30 实测：全局清单
+    选中 8836 账号的旧缓存（只有 hy4flash-exp1~4，没有 hy4flash 正主），
+    37 个账号目录一个都写不上 hy4flash，界面档位回落到默认 30 万；
+    --check 又用同一份清单做判定，对新模型视而不见，误报「全部最高」。
+    改为把全部来源按文件时间从旧到新合并、同 ID 新者覆盖：灰度各阶段
+    的 ID 全都进清单，谁都不漏。
+    """
     candidates = []
     for p in STORAGE.glob("user-*/scoped/*/wb-product-config.json"):
         models = models_of(p.parent)
@@ -1097,7 +1108,7 @@ def find_model_list():
         d = load_json(p)
         models = d.get("models") if isinstance(d, dict) else None
         if isinstance(models, list) and models:
-            # 跟 models_of 一样先滤掉非对象条目，别把垃圾带进打分和下游
+            # 先滤掉非对象条目，别把 null / 数字带进合并和下游
             models = [m for m in models if isinstance(m, dict)]
             if not models:
                 continue
@@ -1107,18 +1118,14 @@ def find_model_list():
                 continue
     if not candidates:
         return None, None
-    # 优先用“模型最全”的那份（有些账号的缓存是精简版）
-    def score(item):
-        models = item[1]
-        # 这里的 models 来自两条路：models_of（已滤过）和 cache 里的原始数组。
-        # 后者没滤，一条 null 就能让排序抛 AttributeError，把整次检测打断；
-        # contextWindow 被写成数组时，`(cw or {}).get(...)` 同样会炸 ——
-        # 用 lengths_of 一把兜住，判断「有几档」只留一处实现。
-        adjustable = sum(1 for m in models if len(lengths_of(m)) >= 2)
-        return (adjustable, len(models), item[0])
-
-    candidates.sort(key=score, reverse=True)
-    return candidates[0][1], candidates[0][2]
+    candidates.sort(key=lambda item: item[0])  # 旧 -> 新，同 ID 新者覆盖
+    merged = {}
+    for _, models, _ in candidates:
+        for m in models:
+            mid = m.get("id")
+            if isinstance(mid, str) and mid:
+                merged[mid] = m
+    return list(merged.values()), f"合并 {len(candidates)} 个来源"
 
 
 HY4_CEILING = 960000  # hy4 系列真实上限，别设超标值
