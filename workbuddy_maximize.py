@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 WorkBuddy 模型默认值拉满工具  v2
-作者：魏丽丝
+作者：英介
 
 作用：
   把 WorkBuddy 里【所有模型】的默认设置拉到最高档，而不是只改某个对话：
@@ -44,7 +44,7 @@ from pathlib import Path
 
 # 版本号只在这里写一次：命令行横幅和图形界面都读它，
 # 免得改了一处忘了另一处（以前命令行一直显示「v4」，界面显示 4.4.9）。
-VERSION = "4.5.9"
+VERSION = "5.0.0"
 
 WB_DIR = Path.home() / ".workbuddy"
 DB = WB_DIR / "workbuddy.db"
@@ -1908,13 +1908,13 @@ def handle_running(kill_flag: bool = False) -> str:
 
 
 USAGE = """用法：
-  WorkBuddy-思考强度拉满-上下文拉满.exe              打开图形界面
-  WorkBuddy-思考强度拉满-上下文拉满.exe --check      只检测，不改任何文件
-  WorkBuddy-思考强度拉满-上下文拉满.exe --models     只改模型默认值（上下文 + 思考强度）
-  WorkBuddy-思考强度拉满-上下文拉满.exe --sessions   只改已有对话
-  WorkBuddy-思考强度拉满-上下文拉满.exe --kill       检测到 WorkBuddy 在运行就强制退出再处理
-  WorkBuddy-思考强度拉满-上下文拉满.exe --deep       深度修复（本地存储里的档位记录）
-  WorkBuddy-思考强度拉满-上下文拉满.exe --help       显示这段说明
+  思考强度拉满-上下文拉满.exe              打开图形界面
+  思考强度拉满-上下文拉满.exe --check      只检测，不改任何文件
+  思考强度拉满-上下文拉满.exe --models     只改模型默认值（上下文 + 思考强度）
+  思考强度拉满-上下文拉满.exe --sessions   只改已有对话
+  思考强度拉满-上下文拉满.exe --kill       检测到 WorkBuddy 在运行就强制退出再处理
+  思考强度拉满-上下文拉满.exe --deep       深度修复（本地存储里的档位记录）
+  思考强度拉满-上下文拉满.exe --help       显示这段说明
 
   不带 --check / --models / --sessions 时，默认三项全做。
 """
@@ -1943,7 +1943,7 @@ def main() -> int:
     do_sessions = not check_only and ("--models" not in args or "--sessions" in args)
 
     print("=" * 56)
-    print(f"  WorkBuddy 思考强度 / 上下文拉满工具 v{VERSION}   by 魏丽丝")
+    print(f"  WorkBuddy 思考强度 / 上下文拉满工具 v{VERSION}   by 英介")
     print("=" * 56)
 
     if not check_only:

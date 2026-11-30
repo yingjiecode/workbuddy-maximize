@@ -30,4 +30,4 @@ Thumbs.db
 desktop.ini
 
 # 打包配置要进仓库，别人 clone 下来才能自己构建
-!WorkBuddy-思考强度拉满-上下文拉满.spec
+!思考强度拉满-上下文拉满.spec

@@ -7,7 +7,7 @@
     app.setStyleSheet(ui.qss())
     ui.c("fg")                   # 取当前主题的颜色
 
-作者：魏丽丝
+作者：英介
 """
 
 # ---------------------------------------------------------------- 两套配色
@@ -110,6 +110,32 @@ def qss() -> str:
 
 QWidget#Root {{
     background: {p['bg']};
+}}
+
+/* ---------- 顶部分页（WorkBuddy / TRAE CN） ---------- */
+QTabWidget#MainTabs::pane {{
+    border: none;
+    background: {p['bg']};
+}}
+QTabBar::tab {{
+    background: {p['card2']};
+    color: {p['fg3']};
+    border: 1px solid {p['line']};
+    border-bottom: none;
+    border-top-left-radius: 9px;
+    border-top-right-radius: 9px;
+    padding: 7px 22px;
+    margin-right: 4px;
+    font-size: 12px;
+    font-weight: 600;
+}}
+QTabBar::tab:selected {{
+    background: {p['card']};
+    color: {p['strong']};
+}}
+QTabBar::tab:hover:!selected {{
+    background: {p['hover']};
+    color: {p['fg2']};
 }}
 
 /* ---------- 卡片 ---------- */

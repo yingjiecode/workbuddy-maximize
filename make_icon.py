@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""生成程序图标 icon.ico（多尺寸，PNG 压缩）。作者：魏丽丝
+"""生成程序图标 icon.ico（多尺寸，PNG 压缩）。作者：英介
 
 用法：python make_icon.py
 """

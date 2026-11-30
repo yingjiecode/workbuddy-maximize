@@ -2,15 +2,15 @@
 # -*- coding: utf-8 -*-
 """
 WorkBuddy 参数拉满工具 —— 统一入口
-作者：魏丽丝
+作者：英介
 
 双击运行 → 打开图形界面（Windows 原生窗口）。
 也支持带参数调用（给批处理或高级用户用）：
-  WorkBuddy-思考强度拉满-上下文拉满.exe --check      只检测
-  WorkBuddy-思考强度拉满-上下文拉满.exe --models     只改模型默认值
-  WorkBuddy-思考强度拉满-上下文拉满.exe --sessions   只改已有对话
-  WorkBuddy-思考强度拉满-上下文拉满.exe --deep       深度修复（本地存储里的档位记录）
-  WorkBuddy-思考强度拉满-上下文拉满.exe --kill       检测到 WorkBuddy 在跑就强制退出再处理
+  思考强度拉满-上下文拉满.exe --check      只检测
+  思考强度拉满-上下文拉满.exe --models     只改模型默认值
+  思考强度拉满-上下文拉满.exe --sessions   只改已有对话
+  思考强度拉满-上下文拉满.exe --deep       深度修复（本地存储里的档位记录）
+  思考强度拉满-上下文拉满.exe --kill       检测到 WorkBuddy 在跑就强制退出再处理
 """
 
 import os
@@ -82,7 +82,7 @@ import fix_local_storage as deepfix  # noqa: E402
 
 MENU = """
 ============================================================
-   WorkBuddy 参数拉满工具        by 魏丽丝
+   WorkBuddy 参数拉满工具        by 英介
 ============================================================
   把每个模型的上下文窗口、思考强度默认值拉到最高档。
 
