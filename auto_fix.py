@@ -72,6 +72,17 @@ _hide_console()
 def log(text: str) -> None:
     line = f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {text}"
     try:
+        # 超过 2MB 就轮换一份：计划任务这条路没人管日志大小，
+        # 每次跑都追加，攒上一年能把用户 C 盘塞满。界面那边（trae_cn.write_log）
+        # 早就有同样的轮换，这里补上。
+        try:
+            if LOG_PATH.exists() and LOG_PATH.stat().st_size > 2 * 1024 * 1024:
+                old = LOG_PATH.with_name("运行日志.old.txt")
+                if old.exists():
+                    old.unlink()
+                LOG_PATH.replace(old)
+        except Exception:
+            pass
         with open(LOG_PATH, "a", encoding="utf-8") as f:
             f.write(line + "\n")
     except Exception:
@@ -167,6 +178,12 @@ def main() -> int:
     # 1.5) 文件层：趁 WorkBuddy 关着写，否则退出时会被内存里的旧配置覆盖
     log("步骤 1.5/5  写入配置文件层（模型默认值 / 历史对话）")
     core.begin_backup_session()  # 换一个新的备份目录，别和别的轮次撞上
+    # 界面那条路（gui_main）每次都顺手清旧备份，这条路以前没有：
+    # 计划任务每跑一次就多一个备份目录，永远不清理，和「只保留最近 20 次」
+    # 的说明对不上，攒久了还会把用户的磁盘占满。
+    gone = core.prune_backups()
+    if gone:
+        log(f"    备份只保留最近 20 次，已清理 {len(gone)} 份更早的（{gone[0]} 等）")
     try:
         n1 = core.write_context_prefs(targets)
         n2 = core.write_product_cache(targets)
@@ -265,12 +282,24 @@ def main() -> int:
 
 
 def clear_task() -> None:
-    """跑完把计划任务删掉，不在系统里留垃圾。"""
+    """跑完把计划任务删掉，不在系统里留垃圾。
+
+    任务名从核心层取（core.TASK_NAME），不再写死：两边各写一份字符串，
+    改了一处忘了另一处，就变成「任务注册的是一个名字、删的是另一个名字」。
+    """
     if sys.platform != "win32":
         return
+    name = "WorkBuddy_MaxFix_Once"
+    try:
+        sys.path.insert(0, str(BASE))
+        import workbuddy_maximize as core
+
+        name = core.TASK_NAME
+    except Exception:
+        pass
     try:
         subprocess.run(
-            ["schtasks", "/Delete", "/TN", "WorkBuddy_MaxFix_Once", "/F"],
+            ["schtasks", "/Delete", "/TN", name, "/F"],
             capture_output=True, timeout=20, **hidden_flags(),
         )
     except Exception:
@@ -285,5 +314,7 @@ if __name__ == "__main__":
         log("异常：" + traceback.format_exc().replace("\n", " | "))
         code = 2
     finally:
-        clear_task()
+        # 试运行只是发布前自检，不能把用户真正排着的计划任务删掉
+        if "--dry-run" not in sys.argv:
+            clear_task()
     sys.exit(code)

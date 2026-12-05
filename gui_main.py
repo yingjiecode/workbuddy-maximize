@@ -232,9 +232,12 @@ class Job(QThread):
     sig_step = Signal(int, int)
     sig_done = Signal(bool, str)
 
-    def __init__(self, kind: str):
+    def __init__(self, kind: str, uid: str | None = None):
         super().__init__()
         self.kind = kind
+        # 当前选中的账号 uid。必须由窗口传进来：Job 是 QThread，拿不到窗口的
+        # cur_entry，以前 _deep_write 里直接读 self.cur_entry → AttributeError。
+        self.uid = uid or ""
         self._stop = False
 
     def log(self, text, level="info"):
@@ -268,7 +271,7 @@ class Job(QThread):
         running = core.check_workbuddy_running()
         total = 4 if running else 5
 
-        self.log(f"读取模型清单：{len(models)} 个模型（{src}）")
+        self.log(f"读取模型清单：{len(models)} 个模型（{Path(src).name}）")
         self.log(f"可调上下文 {ctx_n} 个 · 可调思考强度 {eff_n} 个 · 本机账号目录 {len(dirs)} 个")
         think = core.thinking_targets(models)
         if think:
@@ -536,16 +539,18 @@ class Job(QThread):
             return False
         self.log(f"目标页面：{(page.get('url') or '')[:70]}")
 
-        ws, buf = deep.ws_connect(page["webSocketDebuggerUrl"])
-        text = ""
         # 账号后缀决定写哪套键：没有对话记录时 recent_uid() 是空的，
         # 这时写出来的键没有后缀，WorkBuddy 一个字都不读。退回「当前选中的账号」
         # 或「磁盘上最近改过的账号」，别让全新用户第一次点就白写一遍。
-        ns = (core.recent_uid()
-              or (self.cur_entry or {}).get("uid")
-              or core.fallback_uid())
+        # 必须在连 WebSocket **之前**算完：以前写在连上之后，中间一旦抛异常
+        # （比如读不存在的 self.cur_entry），ws 已经连上却没人关 ——
+        # 调试端口和句柄一起泄漏，界面还只显示一句「执行出错」。
+        ns = core.recent_uid() or self.uid or core.fallback_uid()
         if not ns:
             self.log("取不到账号 ID（键名后缀），本地存储这一层可能写不进去", "warn")
+
+        ws, buf = deep.ws_connect(page["webSocketDebuggerUrl"])
+        text = ""
         try:
             deep.evaluate(ws, buf, "1+1", 900)
             result = deep.evaluate(
@@ -644,7 +649,17 @@ class Scanner(QThread):
         self.dirpath = Path(dirpath) if dirpath else None
 
     def run(self):
-        data = {"rows": [], "sessions": session_stats()}
+        # 统计和表格都要各自兜住：以前 session_stats() 裸着调，它一抛异常
+        # 线程就静默结束、sig 永远不发 —— 表格停在上一份数据，界面上一句报错都没有。
+        try:
+            sessions = session_stats()
+        except Exception as exc:  # noqa: BLE001
+            sessions = {
+                "total": 0, "low": 0, "unknown": 0, "deleted": 0,
+                "error": "统计失败",
+                "error_hint": f"{type(exc).__name__}：{exc}"[:160],
+            }
+        data = {"rows": [], "sessions": sessions}
         if self.dirpath and self.dirpath.exists():
             try:
                 data["rows"] = model_rows(self.dirpath)
@@ -1669,7 +1684,7 @@ class MainWindow(QMainWindow):
         names = {"maximize": "一键拉满", "check": "只检测", "deep": "深度修复"}
         self.append_log("info", f"—— 开始{names[kind]} ——")
 
-        self.job = Job(kind)
+        self.job = Job(kind, uid=(self.cur_entry or {}).get("uid"))
         self.job.sig_log.connect(self.append_log)
         self.job.sig_step.connect(self.on_step)
         self.job.sig_done.connect(self.on_done)
@@ -1717,13 +1732,6 @@ class MainWindow(QMainWindow):
         现在的做法：给足时间等它自己收工；实在停不下来就先不关窗口，
         用户再点一次叉才强退（所有写入都已经落盘，强退不会丢数据）。
         """
-        try:
-            if hasattr(self, "poller"):
-                self.poller.stop()
-                self.poller.wait(1500)
-        except Exception:
-            pass
-
         job = getattr(self, "job", None)
         if job is not None and job.isRunning():
             job._stop = True
@@ -1752,7 +1760,6 @@ class MainWindow(QMainWindow):
         try:
             trae = getattr(self, "trae_page", None)
             if trae is not None:
-                trae._timer.stop()
                 workers = [getattr(trae, attr, None) for attr in ("_scanner", "_apply_worker", "_kill_worker")]
                 running = [t for t in workers if t is not None and t.isRunning()]
                 if running:
@@ -1766,6 +1773,34 @@ class MainWindow(QMainWindow):
                         self.append_log("warn", "TRAE 页签还有后台任务在收尾，等它完成再关；急的话再点一次右上角的叉")
                         event.ignore()
                         return
+        except Exception:
+            pass
+
+        # 轮询线程放到最后才停：上面任何一步决定「这次先不关」时，状态条和
+        # 底部提示必须继续刷新。以前它排在最前面，被拒绝关窗后轮询已经死了，
+        # 窗口留着却再也不更新状态，用户只能再点一次叉强退。
+        #
+        # 它平时 100ms 内就收工，但卡在 tasklist 兜底里时最长能拖 15 秒
+        # （进程快照失败才会走那条路）。等不到就不能带着活线程销毁窗口，
+        # 也不能干等 15 秒 —— 沿用上面的规矩：先不关，再点一次叉强退。
+        try:
+            poller = getattr(self, "poller", None)
+            if poller is not None and poller.isRunning():
+                poller.stop()
+                if not poller.wait(4000):
+                    if getattr(self, "_force_close", False):
+                        os._exit(0)
+                    self._force_close = True
+                    self.append_log("warn", "状态轮询还没停下来，再点一次右上角的叉即可关闭")
+                    event.ignore()
+                    return
+        except Exception:
+            pass
+
+        try:
+            trae = getattr(self, "trae_page", None)
+            if trae is not None:
+                trae._timer.stop()
         except Exception:
             pass
 

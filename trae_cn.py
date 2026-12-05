@@ -51,6 +51,17 @@ def find_db() -> Path | None:
 
 
 def _tasklist_has(image: str) -> bool:
+    # 界面每 4 秒轮询一次运行状态（还会在几个按钮回调里再查一遍），而这些都在
+    # 主线程上：tasklist 每次要 80ms 左右、还会被杀软扫一遍，高负载机器上能卡住
+    # 界面几秒。进程快照是内存里的链表，1ms 内出结果 —— 能用快照就不起子进程。
+    try:
+        from workbuddy_maximize import _proc_running_fast
+    except Exception:  # noqa: BLE001
+        _proc_running_fast = None
+    if _proc_running_fast is not None:
+        fast = _proc_running_fast(image)
+        if fast is not None:
+            return fast
     try:
         out = subprocess.run(
             ["tasklist", "/FI", f"IMAGENAME eq {image}", "/NH"],
@@ -273,23 +284,31 @@ def _parse_models(json_text: str) -> list[dict]:
 
 
 def _parse_str_map(json_text: str) -> dict:
+    """解析「模型 -> 档位」映射。
+
+    只按 key 过滤，**不按 value 的类型过滤**：这张表会被原样写回数据库
+    （apply() 里 dict() 拷贝后 INSERT OR REPLACE）。以前把非字符串的值全滤掉，
+    于是别的模型那些「值不是字符串」的条目在这次写入后凭空消失 ——
+    我们没碰它，却顺手把用户别的模型的档位删了。
+    """
     try:
         data = json.loads(json_text)
     except Exception:
         return {}
     if not isinstance(data, dict):
         return {}
-    return {k: v for k, v in data.items() if isinstance(k, str) and isinstance(v, str)}
+    return {k: v for k, v in data.items() if isinstance(k, str)}
 
 
 def _parse_bool_map(json_text: str) -> dict:
+    """解析「模型 -> Max 开关」映射；同样只滤 key，原值一律保留（见上）。"""
     try:
         data = json.loads(json_text)
     except Exception:
         return {}
     if not isinstance(data, dict):
         return {}
-    return {k: v for k, v in data.items() if isinstance(k, str) and isinstance(v, bool)}
+    return {k: v for k, v in data.items() if isinstance(k, str)}
 
 
 def scan(db_path: Path | None = None) -> dict:

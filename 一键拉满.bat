@@ -24,15 +24,22 @@ for %%C in (py python python3) do (
         if not errorlevel 1 set "PY=%%C"
     )
 )
-if defined PY (
-    %PY% workbuddy_maximize.py
-    goto :done
-)
+if not defined PY goto :nopython
+rem %* passes extra switches through (e.g. this .bat --kill, or --check).
+rem Before, any argument was silently dropped and a full write ran instead.
+rem RC is captured outside a parenthesised block on purpose: inside one,
+rem %errorlevel% is expanded when the block is parsed, not when it runs.
+%PY% workbuddy_maximize.py %*
+set "RC=%errorlevel%"
+goto :done
+:nopython
 echo.
 echo [!] Python 3.10+ not found on this PC.
 echo     - Install Python 3.10+ from https://www.python.org/downloads/
 echo       (tick "Add Python to PATH"), then double-click this file again.
 echo     - Or just double-click the .exe in this folder (no Python needed).
+set "RC=1"
 :done
 echo.
 pause
+exit /b %RC%

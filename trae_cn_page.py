@@ -63,14 +63,21 @@ class _ApplyWorker(QThread):
 
 class _KillWorker(QThread):
     done = Signal(bool)
+    failed = Signal(str)
 
     def __init__(self, db_path):
         super().__init__()
         self.db_path = db_path
 
     def run(self):
-        tn.kill_all(db_path=self.db_path)
-        self.done.emit(tn.is_running(self.db_path))
+        # 另两个 worker 都有兜底，这个以前没有：kill_all / is_running 一抛异常，
+        # done 永远不发，_busy 就一直是 True —— TRAE 页四个按钮到重启前全灰，
+        # 界面还停在「处理中 …」。
+        try:
+            tn.kill_all(db_path=self.db_path)
+            self.done.emit(tn.is_running(self.db_path))
+        except Exception as exc:  # noqa: BLE001
+            self.failed.emit(str(exc))
 
 
 class MiniStat(QFrame):
@@ -531,7 +538,17 @@ class TraePage(QWidget):
         if self._busy:
             return
 
-        if tn.is_running(tn.find_db()):
+        db = tn.find_db()
+        if db is None:
+            # 找不到配置库时没法判断本机装的是 TRAE CN 还是国际版 TRAE，
+            # 这时按产品名去结束进程会把两个都杀掉 —— 宁可什么都不做。
+            self.append_log("warn", "没有找到 TRAE 的 state.vscdb，请先安装并登录 TRAE CN。")
+            QMessageBox.warning(
+                self, "TRAE 拉满", "没有找到 TRAE 的 state.vscdb，请先安装并登录 TRAE CN。"
+            )
+            return
+
+        if tn.is_running(db):
             box = QMessageBox(self)
             box.setIcon(QMessageBox.Warning)
             box.setWindowTitle("TRAE 还在运行")
@@ -551,12 +568,19 @@ class TraePage(QWidget):
             self.set_busy(True)
             self._apply_after_kill = True
             self.append_log("warn", "正在退出 TRAE …")
-            self._kill_worker = _KillWorker(tn.find_db())
+            self._kill_worker = _KillWorker(db)
             self._kill_worker.done.connect(self._after_kill)
+            self._kill_worker.failed.connect(self._on_kill_failed)
             self._kill_worker.start()
             return
 
         self._start_apply()
+
+    def _on_kill_failed(self, message):
+        """结束 TRAE 的后台线程出错：必须把界面从「处理中」放出来。"""
+        self.set_busy(False)
+        self._apply_after_kill = False
+        self.append_log("err", f"结束 TRAE 失败：{message}")
 
     def _after_kill(self, still_running):
         self.set_busy(False)
@@ -609,14 +633,27 @@ class TraePage(QWidget):
     def _on_apply_failed(self, message):
         self.set_busy(False)
         self.append_log("warn", f"写入失败：{message}")
+        # 失败分两种：写入前就被拦下（TRAE 又被打开了 —— 这时压根没生成备份），
+        # 或者写库中途出错（事务整体回滚）。两种都没改动数据库，
+        # 所以不能说「配置已自动备份」—— 用户会跑去翻一个不存在的目录。
         QMessageBox.critical(
-            self, "TRAE 拉满", f"写入失败：{message}\n\n配置已自动备份，可在备份目录还原。"
+            self, "TRAE 拉满",
+            f"写入失败：{message}\n\n本次没有改动任何配置（写入已回滚）；"
+            "之前几次的备份仍然在备份目录里。",
         )
 
     def force_quit(self):
         if self._busy:
             return
-        if not tn.is_running(tn.find_db()):
+        db = tn.find_db()
+        if db is None:
+            # 没有配置库就分不清该结束 TRAE CN 还是国际版 TRAE，
+            # 按产品名去杀会把两个都结束掉 —— 这时候什么都不做才对。
+            QMessageBox.information(
+                self, "TRAE 拉满", "没有找到 TRAE CN 的配置库，无法判断该结束哪个程序。"
+            )
+            return
+        if not tn.is_running(db):
             QMessageBox.information(self, "TRAE 拉满", "TRAE 当前没有运行。")
             return
 
@@ -632,8 +669,9 @@ class TraePage(QWidget):
 
         self.set_busy(True)
         self._apply_after_kill = False
-        self._kill_worker = _KillWorker(tn.find_db())
+        self._kill_worker = _KillWorker(db)
         self._kill_worker.done.connect(self._on_killed)
+        self._kill_worker.failed.connect(self._on_kill_failed)
         self._kill_worker.start()
 
     def _on_killed(self, still_running):

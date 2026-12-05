@@ -122,13 +122,21 @@ def ws_recv(sock, buf):
             ln = struct.unpack(">H", _recv_exact(sock, 2, buf))[0]
         elif ln == 127:
             ln = struct.unpack(">Q", _recv_exact(sock, 8, buf))[0]
+        # 64 位长度字段没上限：帧头被截断/错位时会读出一个天文数字，
+        # 然后 _recv_exact 一直读到超时。正常返回的 JSON 也就几百 KB，
+        # 超过 64MB 一律当成连接坏了。
+        if ln > 64 * 1024 * 1024:
+            raise RuntimeError(f"调试连接返回了异常大的数据帧（{ln} 字节）")
         mask = _recv_exact(sock, 4, buf) if masked else None
         data = _recv_exact(sock, ln, buf)
         if mask:
             data = bytes(b ^ mask[i % 4] for i, b in enumerate(data))
         if opcode == 0x8:
             raise RuntimeError("调试连接被页面关闭")
-        if opcode == 0x9:
+        if opcode in (0x9, 0xA):
+            # 0x9 是 ping、0xA 是 pong，都不是数据帧：跳过。
+            # 以前只跳 ping，pong 帧会被拼进 payload 里一起 json.loads，
+            # 解析失败后只能靠 evaluate 的 20 秒循环硬等。
             continue
         payload += data
         if fin:
@@ -136,8 +144,16 @@ def ws_recv(sock, buf):
 
 
 # ---------------------------------------------------------------- CDP
+# 调试端口永远在本机，请求绝不能走系统代理：开着 VPN / 公司代理客户端时，
+# urllib 会读注册表里的 ProxyServer，把 http://127.0.0.1:9222/json/version 发给
+# 代理服务器 —— 端口明明起来了，却一直判定成「不是 WorkBuddy」，
+# 于是白等 90/150 秒后报「调试端口没起来 / 没找到可操作的页面」。
+# 显式给一个空代理的 opener，把这条路彻底关掉。
+_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 def http_json(url: str, timeout: float = 3.0):
-    with urllib.request.urlopen(url, timeout=timeout) as r:
+    with _OPENER.open(url, timeout=timeout) as r:
         return json.loads(r.read().decode("utf-8", "replace"))
 
 

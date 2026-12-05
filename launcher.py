@@ -170,6 +170,11 @@ def start_gui() -> int:
         import gui_main
     except Exception as exc:  # noqa: BLE001
         _safe_print(f"[提示] 图形界面组件不可用（{exc}），改用命令行模式。")
+        # 这条兜底路径必须先接控制台：打包成窗口程序后 sys.stdout 是 devnull，
+        # 菜单和 input() 全写进黑洞、input() 直接 EOFError 被吞 ——
+        # 用户看到的就是「双击完全没反应」，连为什么退到命令行都不知道。
+        attach_console()
+        _safe_print(f"[提示] 图形界面组件不可用（{exc}），改用命令行模式。")
         return interactive()
 
     try:
@@ -207,7 +212,10 @@ def main() -> int:
             sys.argv = old
             # 计划任务跑完要自删。以前从这条路进来不删，任务会一直留在
             # 「任务计划程序」里（名字叫 WorkBuddy_MaxFix_Once），看着像病毒。
-            auto_fix.clear_task()
+            # 但 `--dry-run` 自检不能删：那是发布前手动验证链路用的，
+            # 此时真正排着的计划任务可能正等着执行，删掉就是把用户的任务弄没了。
+            if "--dry-run" not in args:
+                auto_fix.clear_task()
     if "--cli" in args:
         # 和 --auto-fix 一样的坑：不接控制台就一个字符都看不见（打包成窗口程序后
         # sys.stdout 是空的），用户只会觉得「点了没反应」。
