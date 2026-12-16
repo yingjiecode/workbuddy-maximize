@@ -65,6 +65,7 @@ from PySide6.QtWidgets import (  # noqa: E402
 )
 
 import ui_theme as ui  # noqa: E402
+from doubao_work_page import DoubaoWorkPage  # noqa: E402
 from trae_cn_page import TraePage  # noqa: E402
 
 VERSION = core.VERSION  # 版本号只有 workbuddy_maximize.py 里那一个来源
@@ -831,6 +832,8 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(wb_page, "WorkBuddy")
         self.trae_page = TraePage(self)
         self.tabs.addTab(self.trae_page, "TRAE CN")
+        self.doubao_page = DoubaoWorkPage(self)
+        self.tabs.addTab(self.doubao_page, "豆包工作")
         self.tabs.currentChanged.connect(self.on_tab_changed)
 
         self.append_log("info", f"工具已启动 · v{VERSION}")
@@ -841,6 +844,9 @@ class MainWindow(QMainWindow):
         if index == 1 and hasattr(self, "trae_page"):
             self.trae_page.refresh_theme()
             self.trae_page.ensure_scanned()
+        elif index == 2 and hasattr(self, "doubao_page"):
+            self.doubao_page.refresh_theme()
+            self.doubao_page.ensure_scanned()
 
     # ---------------- 头部
     def _build_header(self):
@@ -919,6 +925,8 @@ class MainWindow(QMainWindow):
         self.update_status()
         if hasattr(self, "trae_page"):
             self.trae_page.refresh_theme()
+        if hasattr(self, "doubao_page"):
+            self.doubao_page.refresh_theme()
         self.append_log("info", f"已切换到{'夜间' if ui.is_dark() else '白天'}模式")
 
     # ---------------- 统计卡
@@ -1756,11 +1764,13 @@ class MainWindow(QMainWindow):
             except Exception:
                 pass
 
-        # TRAE 页签里的后台线程同样不能带着跑就销毁
+        # TRAE CN / 豆包工作页签里的后台线程同样不能带着跑就销毁
         try:
-            trae = getattr(self, "trae_page", None)
-            if trae is not None:
-                workers = [getattr(trae, attr, None) for attr in ("_scanner", "_apply_worker", "_kill_worker")]
+            for attr, title in (("trae_page", "TRAE 页签"), ("doubao_page", "豆包工作页签")):
+                page = getattr(self, attr, None)
+                if page is None:
+                    continue
+                workers = [getattr(page, worker, None) for worker in ("_scanner", "_apply_worker", "_kill_worker")]
                 running = [t for t in workers if t is not None and t.isRunning()]
                 if running:
                     for t in running:
@@ -1770,7 +1780,7 @@ class MainWindow(QMainWindow):
                             # 第二次点叉：直接结束进程，避免 QThread 被销毁时崩溃
                             os._exit(0)
                         self._force_close = True
-                        self.append_log("warn", "TRAE 页签还有后台任务在收尾，等它完成再关；急的话再点一次右上角的叉")
+                        self.append_log("warn", f"{title}还有后台任务在收尾，等它完成再关；急的话再点一次右上角的叉")
                         event.ignore()
                         return
         except Exception:
@@ -1798,9 +1808,10 @@ class MainWindow(QMainWindow):
             pass
 
         try:
-            trae = getattr(self, "trae_page", None)
-            if trae is not None:
-                trae._timer.stop()
+            for attr in ("trae_page", "doubao_page"):
+                page = getattr(self, attr, None)
+                if page is not None:
+                    page._timer.stop()
         except Exception:
             pass
 

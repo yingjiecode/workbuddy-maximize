@@ -1,4 +1,4 @@
-# Reasoning Effort & Context Window, Maxed Out (WorkBuddy + TRAE CN)
+# Reasoning Effort & Context Window, Maxed Out (WorkBuddy + TRAE CN + 豆包工作/DoubaoWork)
 
 > WorkBuddy keeps defaulting every new conversation to the lowest reasoning tier and a 300K context window. This tool makes **max the persistent default**: every model, conversation and scheduled task starts at the highest tier it supports.
 
@@ -14,10 +14,16 @@ files and survive restarts, shutdowns and offline use.
 > The only thing that can reset them is a fresh server-side config push (major update, cache clear).
 > One more click on **Maximize** restores everything. The GUI's "persistence" panel spells out both cases.
 
-> **One app, two tabs**: switch between **WorkBuddy** and **TRAE CN** at the top.
+> **One app, three tabs**: switch between **WorkBuddy**, **TRAE CN** and **豆包工作** at the top.
 > The TRAE tab reads `%APPDATA%\Trae CN\User\globalStorage\state.vscdb` and writes each
 > built-in model's reasoning effort and Max (1M context) switch to its highest tier.
 > Quit TRAE before applying; the app can force-quit it for you after confirmation.
+>
+> The 豆包工作 (DoubaoWork) tab reads
+> `%LOCALAPPDATA%\DoubaoWork\User Data\Default\IndexedDB\chrome_doubaowork-chat_0.indexeddb.leveldb`,
+> sets every model's default reasoning effort and context length (1M, adding a 1M option when the server only sends 256K/300K) to the
+> highest tier, and turns on the deep-thinking switch. Quit DoubaoWork before applying;
+> force-quitting closes its window and drops any in-progress chat.
 
 **Tested on Windows** (5 accounts / 186 conversations verified). macOS and Linux are untested.
 
@@ -27,7 +33,7 @@ Light theme is the default; the `☾ 夜间` button in the top-right switches to
 
 ## Quick start
 
-Grab the latest `maximize-v5.0.0-win64.zip` from [Releases](../../releases), unzip, and double-click
+Grab the latest `maximize-v5.3.0-win64.zip` from [Releases](../../releases), unzip, and double-click
 **`思考强度拉满-上下文拉满.exe`** — a native Qt window opens, no command line needed.
 Quit WorkBuddy completely first, then hit the blue **Maximize** button.
 
@@ -140,9 +146,32 @@ then refreshes the window. Afterwards, close that window and reopen normally so 
 - **Models added by the server later**: no local preference exists yet, so they start at 300K.
   Quit, run the tool once, done.
 
+## DoubaoWork (豆包工作) tab
+
+The **豆包工作** tab edits two IndexedDB (LevelDB) records after DoubaoWork is fully closed:
+
+- `samantha-web-mode-model-menu-store`: every model's default reasoning effort (highest
+  non-"自动" level) and default context length (always 1M; if the server only sends 256K/300K, a 1M option is added to `context_length_config.option_list`)
+- `samantha-web-deep-thinking-store` plus `Preferences` (`saman.local_storage_for_web.home`):
+  turns the deep-thinking switch on (not Auto)
+
+DoubaoWork re-fetches its model menu from the server on every launch, so a cache-only edit is
+overwritten on reopen. Maximize therefore also rewrites the DoubaoWork desktop / Start Menu
+shortcut to launch through this tool (`--doubao-launch`, originals backed up to
+`backup/shortcut-backup-<timestamp>/`) and injects a small script through the local DevTools
+port at launch. The script caps every model menu response to the highest defaults and fixes the
+deep-thinking default without touching DoubaoWork's installed program files.
+
+It backs up the whole LevelDB directory and `Preferences` to `backup/doubao-<timestamp>/` (last
+20 kept), appends one LevelDB WAL WriteBatch, then re-reads and verifies the result; on any
+failure the backup is restored automatically. New chats start at the maximum; old chats where
+you manually picked a lower tier keep their own choice. Re-run Maximize if the shortcut is
+recreated or after a reinstall.
+
 ## Restore
 
-Backups live in `backup/<timestamp>/`. Copy the original files back over the same relative paths.
+Backups live in `backup/<timestamp>/` (WorkBuddy/TRAE) and `backup/doubao-<timestamp>/` (DoubaoWork).
+Copy the original files back over the same relative paths.
 Deep Fix only rewrites tier records — re-selecting a tier in the UI overwrites them again.
 
 ## CLI

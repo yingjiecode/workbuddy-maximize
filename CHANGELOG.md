@@ -2,6 +2,70 @@
 
 作者：英介
 
+## [5.3.0] - 2026-12-16
+
+**修复 MiniMax M4、Step 5 等模型上下文仍停在 300K 的问题**。
+
+### 豆包工作页签（修复）
+- 根因：服务端 `/alice/slot/mode_model/menu` 给 MiniMax M4、Step 5 下发的
+  `context_length_config.option_list` 只有 256K/300K，没有 1M；前端选择上下文时
+  校验所选 key 必须在 option_list 中，请求构造时也只在该列表包含所选 key 时才发送
+  `memory_profile_key`，因此仅把 `default_key` 设为 1m 不会生效，页面仍回退到 300K。
+- 页面注入脚本 `INJECT_JS`：对任何带 `option_list` 的 `context_length_config`（及 camelCase
+  `contextLengthConfig`）在缺少 `1m` 时自动追加 `{"key":"1m","name":"1M"}`，并把
+  `default_key` / `defaultKey` 设为最高档；写库 `_patch_menu` 同步补齐 1M 选项。
+- `max_context_key` 与工具扫描/校验同步改为以 1M 为目标；`_check_menu` 新增缺少 1M
+  档位的校验；工具界面会显示 `300K → 1M` 并在拉满后显示 `1M`。
+- 快捷方式识别修复：`_list_doubao_shortcuts` 除原始 `DoubaoWork.exe` 外，也会识别已指向旧版工具
+  exe（带 `--doubao-launch`）或名字含「豆包」的快捷方式；升级到新目录后点「一键拉满」可把桌面 /
+  开始菜单快捷方式从旧版路径改到新版 exe。
+- 版本号 5.3.0；`version_info.txt`、README（中/英）、使用说明同步更新。
+
+## [5.2.0] - 2026-12-16
+
+**修复豆包工作命中被服务端刷回默认档的问题**（表现为所有可调模型上下文都回到 300K，部分模型思考强度只到「高」）。
+
+### 豆包工作页签（修复）
+- 根因：豆包工作每次打开都向服务端请求 `/alice/slot/mode_model/menu` 并覆盖本地 IndexedDB 缓存
+  `samantha-web-mode-model-menu-store`；只改缓存会在重开后立刻失效。
+- 深度思考状态还保存在 `Default/Preferences` 的 `saman.local_storage_for_web.home`（壳层本地存储），
+  旧版只改 `samantha-web-deep-thinking-store`，重开会被本地记忆覆盖成关闭。
+- 新增 `doubao_watch.py`：点「一键拉满」时把桌面 / 开始菜单的「豆包工作」快捷方式改为经本工具
+  `--doubao-launch` 启动（原快捷方式备份到 `backup/shortcut-backup-时间戳/`）；之后双击图标，
+  工具在后台带本地调试端口启动豆包工作，并通过调试协议注入页面脚本，在菜单接口 XHR 响应返回时
+  递归把所有模型的 `reasoning_effort_config.default_level`、`context_length_config.default_key`、
+  `default_select_mode_map.reasoning_effort`、`switch_memory` / `switch_memory_v2` 压成最高档，
+  同时把 `tag_disable_memory` 关闭、把深度思考记忆改为开启。
+- 写入前备份新增 `Preferences.doubao.bak`，回滚时一并恢复；`Preferences` 中的思考开关字段
+  （deepThinkingSwitchValue / deepThinkingSwitchUseAutoCot / deepThinkingSwitchValueNew）同步改为开启。
+- 不改豆包工作安装目录里的任何程序文件；不联网上传任何数据。
+- 快捷方式更新、菜单脚本注入、Preferences 写入均在副本 / 临时配置实例上验证通过。
+
+### 其他
+- 版本号 5.2.0；`version_info.txt`、README（中/英）、使用说明同步更新
+- 打包 spec 显式列出 `doubao_watch` 模块
+
+## [5.1.0] - 2026-12-16
+
+**新增豆包工作（DoubaoWork）页签**：顶部页签切换 WorkBuddy / TRAE CN / 豆包工作，工具现在覆盖三个平台。
+
+### 豆包工作页签（新增）
+- 读取 `%LOCALAPPDATA%\DoubaoWork\User Data\Default\IndexedDB\chrome_doubaowork-chat_0.indexeddb.leveldb`
+- 纯 Python 解析 Chromium IndexedDB LevelDB（Snappy、Blink SSV、V8 ValueSerializer），不依赖第三方库
+- 思考强度：递归更新模型菜单里所有 `reasoning_effort_config.default_level`，取排除「自动」后的最高档
+- 上下文：更新所有 `context_length_config.default_key`，取最高档（支持 1M 时选 `1m`，否则选最高 K 档）
+- 默认选择：同步更新 `default_select_mode_map` 里默认模型的 `reasoning_effort` 为最高档
+- 深度思考：写入 `samantha-web-deep-thinking-store`，开启深度思考并关闭自动 Cot 覆写
+- 写入前要求完全退出豆包工作（强制退出会提示当前对话/未发送输入会丢失），强制退出后重新扫描最新配置再写入
+- 写前把整个 LevelDB 目录备份到 `backup/doubao-时间戳/`，保留最近 20 次
+- 写入方式：向当前最新 `.log` 追加一条 LevelDB WriteBatch，只覆盖两条数据记录、保留原版本号前缀；
+  写后重读校验，失败自动用备份还原
+- 数据库副本实测：21/21 个模型已拉满、深度思考已开启，重复执行不再写入，回滚测试备份字节完全还原
+
+### 其他
+- 版本号 5.1.0；`version_info.txt`、README（中/英）、使用说明同步更新
+- 打包 spec 显式列出豆包工作模块
+
 ## [5.0.0] - 2026-11-27
 
 **合并为一个程序**：顶部页签切换 WorkBuddy / TRAE CN，不再分两个 exe。

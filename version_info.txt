@@ -2,8 +2,8 @@
 # 产品名、版本号、作者。没有这个的话，杀毒软件和用户都会觉得它来路不明。
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(5, 0, 0, 0),
-    prodvers=(5, 0, 0, 0),
+    filevers=(5, 3, 0, 0),
+    prodvers=(5, 3, 0, 0),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -17,13 +17,13 @@ VSVersionInfo(
         "080404B0",
         [
           StringStruct("CompanyName", "英介"),
-          StringStruct("FileDescription", "思考强度 / 上下文拉满工具（WorkBuddy + TRAE CN）"),
-          StringStruct("FileVersion", "5.0.0.0"),
+          StringStruct("FileDescription", "思考强度 / 上下文拉满工具（WorkBuddy + TRAE CN + 豆包工作）"),
+          StringStruct("FileVersion", "5.3.0.0"),
           StringStruct("InternalName", "MaximizeTool"),
           StringStruct("LegalCopyright", "© 2026 英介"),
           StringStruct("OriginalFilename", "思考强度拉满-上下文拉满.exe"),
           StringStruct("ProductName", "思考强度拉满 · 上下文拉满"),
-          StringStruct("ProductVersion", "5.0.0.0"),
+          StringStruct("ProductVersion", "5.3.0.0"),
         ],
       )
     ]),

@@ -44,7 +44,7 @@ from pathlib import Path
 
 # 版本号只在这里写一次：命令行横幅和图形界面都读它，
 # 免得改了一处忘了另一处（以前命令行一直显示「v4」，界面显示 4.4.9）。
-VERSION = "5.0.0"
+VERSION = "5.3.0"
 
 WB_DIR = Path.home() / ".workbuddy"
 DB = WB_DIR / "workbuddy.db"

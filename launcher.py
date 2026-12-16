@@ -188,6 +188,12 @@ def main() -> int:
     args = sys.argv[1:]
     if not args:
         return start_gui()
+    if "--doubao-launch" in args:
+        # 桌面 / 开始菜单的「豆包工作」快捷方式指向这里：后台拉起豆包工作，
+        # 通过本地调试端口给页面注入模型菜单拉满脚本（不改豆包工作程序文件）。
+        import doubao_watch
+
+        return doubao_watch.launch_and_watch()
     if "--auto-fix" in args:
         # 计划任务用这条路：先关 WorkBuddy、带调试端口重开、再写本地存储
         #
