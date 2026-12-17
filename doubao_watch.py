@@ -646,6 +646,126 @@ def _backup_shortcuts(shortcuts: list[dict], base_dir: Path) -> Path | None:
         return None
 
 
+def _autostart_entries() -> list[dict]:
+    """读取 HKCU\\...\\Run 里豆包工作的开机自启项（不发通知、不改任何东西）。"""
+    try:
+        import winreg
+    except Exception:
+        return []
+    key_path = r"Software\Microsoft\Windows\CurrentVersion\Run"
+    result = []
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path, 0, winreg.KEY_READ) as k:
+            i = 0
+            while True:
+                try:
+                    name, value, typ = winreg.EnumValue(k, i)
+                except OSError:
+                    break
+                i += 1
+                n = str(name or "")
+                v = str(value or "")
+                low_n = n.lower()
+                low_v = v.lower()
+                if (
+                    "doubaowork" in low_n
+                    or "doubao work" in low_n
+                    or "doubaowork.exe" in low_v
+                    or "豆包工作" in n
+                    or "豆包工作" in v
+                ):
+                    result.append({
+                        "hive": "HKCU",
+                        "key": key_path,
+                        "name": n,
+                        "value": v,
+                        "type": typ,
+                    })
+    except OSError:
+        pass
+    return result
+
+
+def install_autostart(base_dir: Path, log=None) -> dict:
+    """把豆包工作的开机自启项改为经本工具 --doubao-launch 启动。
+
+    Windows 登录时是 Run 注册表项直接拉起豆包工作，不经过桌面/开始菜单快捷方式；
+    如果只改快捷方式，开机自启会绕过注入脚本，豆包工作联网后又把菜单刷回默认 300K。
+    """
+    def emit(level, text):
+        if log:
+            log(level, text)
+
+    exe = tool_exe()
+    if not exe:
+        return {"ok": False, "reason": "source_mode", "changed": 0, "total": 0}
+    entries = _autostart_entries()
+    if not entries:
+        return {"ok": True, "changed": 0, "total": 0}
+    desired = '"{}" --doubao-launch'.format(exe)
+    to_change = [e for e in entries if e.get("value", "").strip() != desired]
+    if not to_change:
+        emit("info", "豆包工作开机自启已经指向自动拉满启动器")
+        return {"ok": True, "changed": 0, "total": len(entries)}
+
+    backup_dir = None
+    try:
+        backup_dir = Path(base_dir) / "backup" / ("autostart-backup-" + time.strftime("%Y%m%d-%H%M%S"))
+        backup_dir.mkdir(parents=True, exist_ok=True)
+        (backup_dir / "manifest.json").write_text(
+            json.dumps({"desired": desired, "entries": entries}, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        parent = backup_dir.parent
+        old_dirs = sorted(
+            [
+                p for p in parent.iterdir()
+                if p.is_dir() and p.name.startswith("autostart-backup-") and (p / "manifest.json").exists()
+            ],
+            key=lambda p: p.stat().st_mtime,
+            reverse=True,
+        )
+        for old in old_dirs[10:]:
+            shutil.rmtree(old, ignore_errors=True)
+    except Exception as exc:  # noqa: BLE001
+        emit("warn", f"备份开机自启配置失败：{exc}")
+
+    try:
+        import winreg
+    except Exception as exc:  # noqa: BLE001
+        emit("warn", f"无法读取 Windows 开机自启配置：{exc}")
+        return {"ok": False, "reason": "winreg", "changed": 0, "total": len(entries)}
+
+    changed = 0
+    for e in to_change:
+        if e.get("hive") != "HKCU":
+            continue
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, e["key"], 0, winreg.KEY_SET_VALUE) as k:
+                winreg.SetValueEx(k, e["name"], 0, winreg.REG_SZ, desired)
+            changed += 1
+        except Exception as exc:  # noqa: BLE001
+            emit("warn", f"更新豆包工作开机自启失败（{e.get('name')}）：{exc}")
+
+    now_entries = _autostart_entries()
+    ok = bool(now_entries) and all(e.get("value", "").strip() == desired for e in now_entries)
+    if ok:
+        emit(
+            "ok",
+            "已把 {} 个「豆包工作」开机自启项改为自动拉满启动（原自启已备份在 {}）".format(
+                changed, str(backup_dir) if backup_dir else "备份目录"
+            ),
+        )
+    elif changed:
+        emit("warn", "已尝试更新豆包工作开机自启，但回读校验未通过，请检查启动项权限")
+    return {
+        "ok": ok,
+        "changed": changed,
+        "total": len(now_entries),
+        "backup": str(backup_dir or ""),
+    }
+
+
 def install_shortcuts(base_dir: Path, log=None) -> dict:
     """把豆包工作快捷方式改成经本工具启动器启动（自动保持拉满）。"""
     def emit(level, text):

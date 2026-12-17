@@ -2,6 +2,21 @@
 
 作者：英介
 
+## [5.3.1] - 2026-12-17
+
+**修复开机自启绕过启动器导致上下文又被刷回 300K 的问题**。
+
+### 豆包工作页签（修复）
+- 根因：Windows 开机时豆包工作通过 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
+  的 `doubaowork` 项直接以 `--launch_from=auto_run` 启动原始 `DoubaoWork.exe`，不经过
+  桌面 / 开始菜单快捷方式，也不经过工具后台启动器；豆包工作联网后从服务端重新拉取菜单，
+  把本地缓存刷回默认 300K，看起来像「内置重置」。
+- 新增 `doubao_watch.install_autostart()`：点「一键拉满」时查找并改写 HKCU Run 里的豆包工作
+  自启项为 `"<本工具 exe>" --doubao-launch`，原值备份到 `backup/autostart-backup-时间戳/manifest.json`
+  （保留最近 10 份）；写入后回读校验。
+- `doubao_work_page.py` 的应用流程同时调用 `install_autostart`，提示文案和日志补充开机自启接管。
+- 版本号 5.3.1；`version_info.txt`、README（中/英）、使用说明同步更新。
+
 ## [5.3.0] - 2026-12-16
 
 **修复 MiniMax M4、Step 5 等模型上下文仍停在 300K 的问题**。

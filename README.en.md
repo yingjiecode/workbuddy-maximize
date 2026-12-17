@@ -33,7 +33,7 @@ Light theme is the default; the `☾ 夜间` button in the top-right switches to
 
 ## Quick start
 
-Grab the latest `maximize-v5.3.0-win64.zip` from [Releases](../../releases), unzip, and double-click
+Grab the latest `maximize-v5.3.1-win64.zip` from [Releases](../../releases), unzip, and double-click
 **`思考强度拉满-上下文拉满.exe`** — a native Qt window opens, no command line needed.
 Quit WorkBuddy completely first, then hit the blue **Maximize** button.
 
@@ -157,8 +157,9 @@ The **豆包工作** tab edits two IndexedDB (LevelDB) records after DoubaoWork 
 
 DoubaoWork re-fetches its model menu from the server on every launch, so a cache-only edit is
 overwritten on reopen. Maximize therefore also rewrites the DoubaoWork desktop / Start Menu
-shortcut to launch through this tool (`--doubao-launch`, originals backed up to
-`backup/shortcut-backup-<timestamp>/`) and injects a small script through the local DevTools
+shortcut and the Windows auto-start entry (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`) to launch
+through this tool (`--doubao-launch`, originals backed up to
+`backup/shortcut-backup-<timestamp>/` and `backup/autostart-backup-<timestamp>/`) and injects a small script through the local DevTools
 port at launch. The script caps every model menu response to the highest defaults and fixes the
 deep-thinking default without touching DoubaoWork's installed program files.
 

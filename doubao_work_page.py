@@ -65,6 +65,13 @@ class _ApplyWorker(QThread):
             except Exception as exc:  # noqa: BLE001
                 self.log_fn("warn", f"更新豆包工作快捷方式失败：{exc}")
                 res["shortcut_info"] = {"ok": False, "reason": str(exc), "changed": 0}
+            try:
+                import doubao_watch
+
+                res["autostart_info"] = doubao_watch.install_autostart(self.base_dir, self.log_fn)
+            except Exception as exc:  # noqa: BLE001
+                self.log_fn("warn", f"更新豆包工作开机自启失败：{exc}")
+                res["autostart_info"] = {"ok": False, "reason": str(exc), "changed": 0}
             self.done.emit(res)
         except Exception as exc:  # noqa: BLE001
             self.failed.emit(str(exc))
@@ -626,6 +633,8 @@ class DoubaoWorkPage(QWidget):
     def _on_applied(self, result):
         self.set_busy(False)
         sinfo = result.get("shortcut_info") or {}
+        ainfo = result.get("autostart_info") or {}
+        shortcut_tip = ""
         if sinfo.get("ok"):
             shortcut_tip = (
                 "已把「豆包工作」快捷方式改为自动拉满启动（以后双击即可；服务端重新下发菜单也会自动压成最高档）。"
@@ -634,12 +643,16 @@ class DoubaoWorkPage(QWidget):
             )
             if sinfo.get("changed", 0) > 0:
                 self.append_log("ok", f"已更新 {sinfo.get('changed')} 个豆包工作快捷方式为自动拉满启动")
-        else:
-            shortcut_tip = (
-                "提示：没有自动改到豆包工作快捷方式，请从本工具启动或重新点一次一键拉满。"
-                if sinfo.get("reason") == "no_shortcut"
-                else ""
-            )
+        elif sinfo.get("reason") == "no_shortcut":
+            shortcut_tip = "提示：没有自动改到豆包工作快捷方式，请从本工具启动或重新点一次一键拉满。"
+        autostart_tip = ""
+        if ainfo.get("ok"):
+            if ainfo.get("total", 0) > 0:
+                autostart_tip = "已把「豆包工作」开机自启改为自动拉满启动（重启电脑也会自动压成最高档）。"
+            if ainfo.get("changed", 0) > 0:
+                self.append_log("ok", f"已更新 {ainfo.get('changed')} 个豆包工作开机自启项为自动拉满启动")
+        tips = [t for t in (shortcut_tip, autostart_tip) if t]
+        shortcut_tip = "\n".join(tips)
         if result.get("already"):
             self.append_log("ok", "已经全部是最高档，无需重复写入")
             if shortcut_tip:
