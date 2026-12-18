@@ -42,7 +42,7 @@ WorkBuddy 的默认档位是服务端下发的：思考强度给最低那一档�
 
 ## 下载即用（推荐，不用装 Python）
 
-到 [Releases](../../releases) 页面下载最新的 `maximize-v5.3.1-win64.zip`，解压后双击 **`思考强度拉满-上下文拉满.exe`** —— 直接打开图形界面，不需要命令行。
+到 [Releases](../../releases) 页面下载最新的 `maximize-v5.4.0-win64.zip`，解压后双击 **`思考强度拉满-上下文拉满.exe`** —— 直接打开图形界面，不需要命令行。
 
 > **关于杀毒软件提示**：Python 打包的 exe 常被误报为未知程序，这是普遍现象。
 > 遇到时点「更多信息 → 仍要运行」。工具不联网、不改程序文件，
@@ -280,10 +280,13 @@ pyinstaller --noconfirm "思考强度拉满-上下文拉满.spec"
 （统一设为 1M；服务端没下发 1M 档的模型如 MiniMax M4、Step 5 会自动把 1M 档补进 `context_length_config.option_list`），并把**深度思考开关**设为开启。
 
 - 豆包工作每次打开时都会向服务端重新拉取模型菜单（本地 IndexedDB 只是断网兜底缓存），
-  只改缓存会在重开后立刻被服务端刷回 300K / 高。因此点「一键拉满」时还会把桌面、开始菜单的
-  「豆包工作」快捷方式以及 Windows 开机自启项（`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`）
-  都改为经本工具带 `--doubao-launch` 参数启动（原快捷方式 / 原自启项备份到 `backup\shortcut-backup-时间戳\`、
-  `backup\autostart-backup-时间戳\`），并同步改写 `Preferences` 里的深度思考本地记忆。
+  只改缓存会在重开后立刻被服务端刷回 300K / 高。并且豆包工作运行时会把它的注册表自启项
+  `doubaowork` 自己写回原版，第二天开机又会绕过启动器。因此点「一键拉满」时会启用启动保护：
+  写入独立自启项 `MaximizeAutoStart`（指向本工具 `--doubao-launch`），在
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run` 中把
+  `doubaowork` 标记为禁用（Windows 登录时会跳过它，客户端再改回原值也没用），同时保留
+  桌面 / 开始菜单快捷方式指向工具；原值备份到 `backup\shortcut-backup-时间戳\`、
+  `backup\autostart-backup-时间戳\`。
 - 以后照常双击「豆包工作」图标即可：工具在后台用本地调试端口启动豆包工作，并给聊天页面注入脚本，
   在模型菜单 / 深度思考设置接口返回时自动把默认档压成最高档。不改豆包工作安装目录里的任何文件、不联网上传数据。
 - 如果豆包工作快捷方式被重新创建，或重装/升级后失效：再点一次「一键拉满」即可重新接管。

@@ -2,6 +2,24 @@
 
 作者：英介
 
+## [5.4.0] - 2026-12-18
+
+**阻止豆包工作客户端把自启项改回原版，彻底修复隔天重启又回 300K 的问题。**
+
+### 豆包工作页签（修复）
+- 根因：v5.3.1 只是把 HKCU Run 里的 `doubaowork` 自启值改成工具启动器，但豆包工作客户端
+  运行时会把 `doubaowork` 自己写回 `"DoubaoWork.exe" --launch_from=auto_run`，第二天登录
+  又绕过启动器直接启动原始豆包工作，联网后菜单被服务端刷回默认 300K。
+- 新的系统级启动保护：点「一键拉满」时写入独立自启项 `MaximizeAutoStart`（指向
+  `"<本工具 exe>" --doubao-launch`），并在
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run` 中把
+  `doubaowork` 标记为禁用。Windows 登录时会跳过被禁用的 `doubaowork` 自启项，只运行工具
+  的独立启动项；豆包工作客户端再把 `doubaowork` 写回原版也不会自动启动它。
+- 同时仍把 `doubaowork` 值改为工具启动器作为双保险，并新增 `startup_guard_status()` 用于
+  回读校验；原 Run 值与 StartupApproved 原值备份到 `backup/autostart-backup-时间戳/manifest.json`。
+- 页面完成提示与运行日志同步更新，不再依赖桌面 / 开始菜单快捷方式作为唯一自启入口。
+- 版本号 5.4.0；`version_info.txt`、README（中/英）、使用说明同步更新。
+
 ## [5.3.1] - 2026-12-17
 
 **修复开机自启绕过启动器导致上下文又被刷回 300K 的问题**。

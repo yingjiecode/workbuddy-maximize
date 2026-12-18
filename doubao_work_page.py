@@ -647,10 +647,15 @@ class DoubaoWorkPage(QWidget):
             shortcut_tip = "提示：没有自动改到豆包工作快捷方式，请从本工具启动或重新点一次一键拉满。"
         autostart_tip = ""
         if ainfo.get("ok"):
-            if ainfo.get("total", 0) > 0:
+            if ainfo.get("guard"):
+                autostart_tip = (
+                    "已启用系统级启动保护：写入独立启动项并让 Windows 禁用「豆包工作」原自启项；"
+                    "即使豆包工作自己把自启项改回原版，也不会再绕过启动器（重启电脑同样自动拉满）。"
+                )
+            elif ainfo.get("total", 0) > 0:
                 autostart_tip = "已把「豆包工作」开机自启改为自动拉满启动（重启电脑也会自动压成最高档）。"
             if ainfo.get("changed", 0) > 0:
-                self.append_log("ok", f"已更新 {ainfo.get('changed')} 个豆包工作开机自启项为自动拉满启动")
+                self.append_log("ok", f"已更新豆包工作启动保护（{ainfo.get('changed')} 项）")
         tips = [t for t in (shortcut_tip, autostart_tip) if t]
         shortcut_tip = "\n".join(tips)
         if result.get("already"):

@@ -1,5 +1,5 @@
 ═══════════════════════════════════════════
- 思考强度拉满 · 上下文拉满 v5.3.1（WorkBuddy + TRAE CN + 豆包工作）
+ 思考强度拉满 · 上下文拉满 v5.4.0（WorkBuddy + TRAE CN + 豆包工作）
  作者：英介
 ═══════════════════════════════════════════
 
@@ -32,13 +32,18 @@ chrome_doubaowork-chat_0.indexeddb.leveldb，把模型菜单里各模型的：
 写入前会把整个 LevelDB 目录和 Preferences 备份到 backup\doubao-时间戳\
 （保留最近 20 次），写入后自动重读校验，失败会用备份还原。不改豆包工作程序文件。
 
-重要（v5.3.1 修复）：
+重要（v5.4.0 修复，阻止客户端自动修复自启项）：
 Windows 开机时豆包工作会通过注册表自启项（HKCU\...\Run 下的 doubaowork）直接启动，
-不经过桌面/开始菜单快捷方式，因此只改快捷方式时，重启电脑后自启会绕过注入脚本，
-豆包工作联网后又把菜单刷回 300K。v5.3.1 点「一键拉满」时会把该开机自启项也改为
-经本工具 --doubao-launch 启动（原自启项备份在 backup\autostart-backup-时间戳\），
-开机后同样自动启动调试端口并注入最高档脚本。如果豆包工作升级/重装后自启项被改回去，
-再点一次「一键拉满」即可重新接管。
+而且豆包工作运行过程中会自己把 doubaowork 改回原版（"DoubaoWork.exe" --launch_from=auto_run），
+导致只改这个自启值时，第二天开机又绕过启动器，联网后菜单被服务端刷回 300K。
+v5.4.0 点「一键拉满」时会启用系统级启动保护：
+  · 新增独立自启项 MaximizeAutoStart，指向本工具 --doubao-launch；
+  · 在 HKCU\...\Explorer\StartupApproved\Run 中把原自启项 doubaowork 标记为禁用；
+    Windows 登录时会跳过被禁用的 doubaowork，只运行本工具的独立启动项；
+  · 豆包工作客户端再把 doubaowork 写回原版，也不会被 Windows 启动；
+  · 原注册表值备份在 backup\autostart-backup-时间戳\manifest.json。
+这样不再依赖桌面 / 开始菜单快捷方式作为开机自启入口（快捷方式仍保留指向工具方便手动双击）。
+如果豆包工作升级/重装后失效，再点一次「一键拉满」即可重新接管。
 
 重要（v5.3.0 修复）：
 MiniMax M4 和 Step 5 官方支持 1M 上下文，但豆包工作服务端只给它们下发 256K/300K 两档，

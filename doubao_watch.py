@@ -686,11 +686,95 @@ def _autostart_entries() -> list[dict]:
     return result
 
 
-def install_autostart(base_dir: Path, log=None) -> dict:
-    """把豆包工作的开机自启项改为经本工具 --doubao-launch 启动。
+AUTOSTART_NAME_APP = "doubaowork"
+AUTOSTART_NAME_OURS = "MaximizeAutoStart"
+_RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+_STARTUP_APPROVED_RUN_KEY = (
+    r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
+)
 
-    Windows 登录时是 Run 注册表项直接拉起豆包工作，不经过桌面/开始菜单快捷方式；
-    如果只改快捷方式，开机自启会绕过注入脚本，豆包工作联网后又把菜单刷回默认 300K。
+
+def _startup_approved_bytes(enabled: bool) -> bytes:
+    """StartupApproved\\Run 的 12 字节值：前 4 字节 02=启用、03=禁用。"""
+    if enabled:
+        return struct.pack("<I", 2) + b"\x00" * 8
+    filetime = int(time.time() * 10_000_000) + 116444736000000000
+    return struct.pack("<I", 3) + struct.pack("<Q", filetime)
+
+
+def _read_run_value(name: str):
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY, 0, winreg.KEY_READ) as k:
+            value, _typ = winreg.QueryValueEx(k, name)
+            return str(value)
+    except FileNotFoundError:
+        return None
+    except OSError:
+        return None
+
+
+def _read_startup_approved(name: str):
+    import winreg
+    try:
+        with winreg.OpenKey(
+            winreg.HKEY_CURRENT_USER, _STARTUP_APPROVED_RUN_KEY, 0, winreg.KEY_READ
+        ) as k:
+            value, _typ = winreg.QueryValueEx(k, name)
+            if isinstance(value, (bytes, bytearray)):
+                return bytes(value)
+            return None
+    except FileNotFoundError:
+        return None
+    except OSError:
+        return None
+
+
+def _approved_matches(value, enabled: bool) -> bool:
+    if not value or len(value) < 4:
+        return False
+    prefix = struct.unpack("<I", bytes(value[:4]))[0]
+    return prefix == (2 if enabled else 3)
+
+
+def _write_startup_approved(name: str, enabled: bool) -> None:
+    import winreg
+    data = _startup_approved_bytes(enabled)
+    with winreg.CreateKeyEx(
+        winreg.HKEY_CURRENT_USER, _STARTUP_APPROVED_RUN_KEY, 0, winreg.KEY_SET_VALUE
+    ) as k:
+        winreg.SetValueEx(k, name, 0, winreg.REG_BINARY, data)
+
+
+def startup_guard_status() -> dict:
+    """返回当前启动保护状态（只读，供诊断/验证使用）。"""
+    ours_run = _read_run_value(AUTOSTART_NAME_OURS)
+    app_run = _read_run_value(AUTOSTART_NAME_APP)
+    app_approved = _read_startup_approved(AUTOSTART_NAME_APP)
+    ours_approved = _read_startup_approved(AUTOSTART_NAME_OURS)
+    app_disabled = _approved_matches(app_approved, False)
+    ours_disabled = _approved_matches(ours_approved, False)
+    return {
+        "ours_name": AUTOSTART_NAME_OURS,
+        "ours_run": ours_run,
+        "ours_disabled": ours_disabled,
+        "app_name": AUTOSTART_NAME_APP,
+        "app_run": app_run,
+        "app_disabled": app_disabled,
+        "ok": bool(
+            ours_run and "--doubao-launch" in ours_run and not ours_disabled and app_disabled
+        ),
+    }
+
+
+def install_autostart(base_dir: Path, log=None) -> dict:
+    """用系统级启动保护接管豆包工作开机自启，防止客户端自己把自启项改回原版。
+
+    做法：
+    - 写入独立自启项 MaximizeAutoStart -> "<本工具 exe>" --doubao-launch；
+    - 同时把 HKCU Run 里的豆包工作自启项 doubaowork 改成同一命令（兼容旧逻辑）；
+    - 在 HKCU\\...\\Explorer\\StartupApproved\\Run 里把 doubaowork 标记为禁用，
+      Windows 登录时就会跳过该自启项，即使豆包工作自己把 Run 项写回原版也不会自动启动。
     """
     def emit(level, text):
         if log:
@@ -699,22 +783,80 @@ def install_autostart(base_dir: Path, log=None) -> dict:
     exe = tool_exe()
     if not exe:
         return {"ok": False, "reason": "source_mode", "changed": 0, "total": 0}
-    entries = _autostart_entries()
-    if not entries:
-        return {"ok": True, "changed": 0, "total": 0}
-    desired = '"{}" --doubao-launch'.format(exe)
-    to_change = [e for e in entries if e.get("value", "").strip() != desired]
-    if not to_change:
-        emit("info", "豆包工作开机自启已经指向自动拉满启动器")
-        return {"ok": True, "changed": 0, "total": len(entries)}
 
-    backup_dir = None
     try:
-        backup_dir = Path(base_dir) / "backup" / ("autostart-backup-" + time.strftime("%Y%m%d-%H%M%S"))
+        import winreg
+    except Exception as exc:  # noqa: BLE001
+        emit("warn", f"无法读取 Windows 开机自启配置：{exc}")
+        return {"ok": False, "reason": "winreg", "changed": 0, "total": 2}
+
+    desired = '"{}" --doubao-launch'.format(exe)
+    before = {
+        "desired": desired,
+        "entries": [
+            {
+                "hive": "HKCU",
+                "key": _RUN_KEY,
+                "name": AUTOSTART_NAME_APP,
+                "value": _read_run_value(AUTOSTART_NAME_APP),
+            },
+            {
+                "hive": "HKCU",
+                "key": _RUN_KEY,
+                "name": AUTOSTART_NAME_OURS,
+                "value": _read_run_value(AUTOSTART_NAME_OURS),
+            },
+        ],
+        "startup_approved": {
+            AUTOSTART_NAME_APP: (
+                _read_startup_approved(AUTOSTART_NAME_APP).hex()
+                if _read_startup_approved(AUTOSTART_NAME_APP) is not None
+                else None
+            ),
+            AUTOSTART_NAME_OURS: (
+                _read_startup_approved(AUTOSTART_NAME_OURS).hex()
+                if _read_startup_approved(AUTOSTART_NAME_OURS) is not None
+                else None
+            ),
+        },
+    }
+
+    ours_approved_target = _startup_approved_bytes(True)
+    app_run_now = _read_run_value(AUTOSTART_NAME_APP)
+    ours_run_now = _read_run_value(AUTOSTART_NAME_OURS)
+    app_approved_now = _read_startup_approved(AUTOSTART_NAME_APP)
+    ours_approved_now = _read_startup_approved(AUTOSTART_NAME_OURS)
+
+    need_change = (
+        (app_run_now or "").strip() != desired
+        or (ours_run_now or "").strip() != desired
+        or not _approved_matches(app_approved_now, False)
+        or not _approved_matches(ours_approved_now, True)
+    )
+    backup_dir = None
+    if not need_change:
+        emit("info", "豆包工作启动保护已经生效：独立启动项有效、原自启项已被 Windows 禁用")
+        return {
+            "ok": True,
+            "changed": 0,
+            "total": 2,
+            "guard": True,
+            "backup": "",
+            "app_entry_disabled": True,
+            "our_entry": AUTOSTART_NAME_OURS,
+        }
+
+    try:
+        parent_backup = Path(base_dir) / "backup"
+        base_name = "autostart-backup-" + time.strftime("%Y%m%d-%H%M%S")
+        backup_dir = parent_backup / base_name
+        suffix = 2
+        while backup_dir.exists():
+            backup_dir = parent_backup / (base_name + "-" + str(suffix))
+            suffix += 1
         backup_dir.mkdir(parents=True, exist_ok=True)
         (backup_dir / "manifest.json").write_text(
-            json.dumps({"desired": desired, "entries": entries}, ensure_ascii=False, indent=2),
-            encoding="utf-8",
+            json.dumps(before, ensure_ascii=False, indent=2), encoding="utf-8"
         )
         parent = backup_dir.parent
         old_dirs = sorted(
@@ -730,39 +872,45 @@ def install_autostart(base_dir: Path, log=None) -> dict:
     except Exception as exc:  # noqa: BLE001
         emit("warn", f"备份开机自启配置失败：{exc}")
 
-    try:
-        import winreg
-    except Exception as exc:  # noqa: BLE001
-        emit("warn", f"无法读取 Windows 开机自启配置：{exc}")
-        return {"ok": False, "reason": "winreg", "changed": 0, "total": len(entries)}
-
     changed = 0
-    for e in to_change:
-        if e.get("hive") != "HKCU":
-            continue
-        try:
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, e["key"], 0, winreg.KEY_SET_VALUE) as k:
-                winreg.SetValueEx(k, e["name"], 0, winreg.REG_SZ, desired)
+    try:
+        with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, _RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
+            if (app_run_now or "").strip() != desired:
+                winreg.SetValueEx(k, AUTOSTART_NAME_APP, 0, winreg.REG_SZ, desired)
+                changed += 1
+            if (ours_run_now or "").strip() != desired:
+                winreg.SetValueEx(k, AUTOSTART_NAME_OURS, 0, winreg.REG_SZ, desired)
+                changed += 1
+        if not _approved_matches(app_approved_now, False):
+            _write_startup_approved(AUTOSTART_NAME_APP, False)
             changed += 1
-        except Exception as exc:  # noqa: BLE001
-            emit("warn", f"更新豆包工作开机自启失败（{e.get('name')}）：{exc}")
+        if not _approved_matches(ours_approved_now, True):
+            _write_startup_approved(AUTOSTART_NAME_OURS, True)
+            changed += 1
+    except Exception as exc:  # noqa: BLE001
+        emit("warn", f"写入豆包工作启动保护失败：{exc}")
 
-    now_entries = _autostart_entries()
-    ok = bool(now_entries) and all(e.get("value", "").strip() == desired for e in now_entries)
+    status = startup_guard_status()
+    ok = bool(status.get("ok"))
     if ok:
         emit(
             "ok",
-            "已把 {} 个「豆包工作」开机自启项改为自动拉满启动（原自启已备份在 {}）".format(
-                changed, str(backup_dir) if backup_dir else "备份目录"
+            "已启用启动保护：写入独立启动项「{}」，并在系统里禁用豆包工作原自启项「{}」"
+            "（客户端再把它改回原版也不会自动启动它）；原配置已备份在 {}".format(
+                AUTOSTART_NAME_OURS, AUTOSTART_NAME_APP, str(backup_dir) if backup_dir else "备份目录"
             ),
         )
     elif changed:
-        emit("warn", "已尝试更新豆包工作开机自启，但回读校验未通过，请检查启动项权限")
+        emit("warn", "已尝试写入豆包工作启动保护，但回读校验未通过，请检查启动项权限")
     return {
         "ok": ok,
         "changed": changed,
-        "total": len(now_entries),
+        "total": 2,
+        "guard": True,
         "backup": str(backup_dir or ""),
+        "app_entry_disabled": bool(status.get("app_disabled")),
+        "our_entry": AUTOSTART_NAME_OURS,
+        "status": status,
     }
 
 
